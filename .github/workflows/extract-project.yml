@@ -1,0 +1,87 @@
+name: Extract 100Movie Project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Extract project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ARCHIVE="100movie-mvp-final.zip"
+
+          if [ ! -f "$ARCHIVE" ]; then
+            echo "ERROR: ZIP file not found!"
+            exit 1
+          fi
+
+          mkdir -p .tmp-100movie
+
+          unzip -q "$ARCHIVE" -d .tmp-100movie
+
+          if [ ! -d ".tmp-100movie/100movie" ]; then
+            echo "ERROR: Project folder not found!"
+            exit 1
+          fi
+
+          cp -a ".tmp-100movie/100movie/." .
+
+          rm -rf .tmp-100movie
+
+          echo "Project files extracted."
+
+          test -f package.json
+          test -f index.html
+          test -f src/App.jsx
+          test -f src/main.jsx
+          test -f Dockerfile
+          test -f tests/catalog.test.js
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run tests
+        run: npm test
+
+      - name: Check JavaScript
+        run: npm run check
+
+      - name: Build project
+        run: npm run build
+
+      - name: Remove ZIP archive
+        run: rm -f 100movie-mvp-final.zip
+
+      - name: Commit extracted project
+        shell: bash
+        run: |
+          set -e
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Extract and build 100Movie project"
+          git push
